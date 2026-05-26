@@ -1,0 +1,520 @@
+# =============================================================================
+# weights.yaml — Vedic Conflict Agent
+# Conflict signal weights for Parashari and KP systems
+#
+# Sources:
+#   Parashari: Brihat Parasara Hora Shastra (BPHS), Laghu Parashari
+#   KP:        KP Reader series (K.S. Krishnamurti), KP Jyotish Bhava Rules
+#
+# Rules:
+#   - All weights are additive per day before normalization
+#   - Adjust values here; do not hardcode in Python
+#   - Comments explain the classical rule behind each weight
+#   - score_normalization_cap: raw totals above this value are capped at 100
+# =============================================================================
+
+# =============================================================================
+# PARASHARI SYSTEM
+# =============================================================================
+
+parashari:
+
+  # ---------------------------------------------------------------------------
+  # TRANSIT WEIGHTS
+  # Malefic planets transiting over sensitive natal points.
+  # Natural malefics: Saturn, Mars, Rahu, Ketu, Sun (context-dependent)
+  # Sensitive natal points: Moon, Ascendant, 7th lord, Venus, 8th lord
+  #
+  # Classical basis: BPHS Ch. 45-52 on transit effects (Gochara)
+  # Sade Sati rule: Saturn transiting 12th, 1st, 2nd from natal Moon = severe
+  # Ashtama rule: Saturn or Mars transiting 8th from natal Moon = conflict
+  # ---------------------------------------------------------------------------
+  transits:
+
+    # --- Saturn transits ---
+    # Saturn conjunct natal Moon: triggers emotional suppression, resentment
+    # High conflict — cold withdrawal, prolonged disputes
+    saturn_conjunct_natal_moon: 22
+
+    # Saturn in 12th from natal Moon (start of Sade Sati): anxiety, isolation
+    saturn_12th_from_natal_moon: 14
+
+    # Saturn in 1st from natal Moon (peak of Sade Sati): identity-level stress
+    saturn_1st_from_natal_moon: 18
+
+    # Saturn in 2nd from natal Moon (end of Sade Sati): financial/speech friction
+    saturn_2nd_from_natal_moon: 12
+
+    # Saturn transiting 8th from natal Moon (Ashtama Shani): sudden events, grief
+    saturn_8th_from_natal_moon: 16
+
+    # Saturn aspecting natal 7th house cusp (10th aspect from Saturn's position)
+    # Delays, coldness, responsibility-driven conflict in partnership
+    saturn_aspecting_7th_cusp: 14
+
+    # Saturn transiting over natal Venus: relationship restriction, denial of pleasure
+    saturn_conjunct_natal_venus: 16
+
+    # Saturn transiting over natal Ascendant: identity pressure, self vs partner
+    saturn_conjunct_natal_ascendant: 13
+
+    # Saturn transiting 7th house directly: direct partnership suppression
+    saturn_transiting_7th_house: 15
+
+    # --- Mars transits ---
+    # Mars conjunct natal Moon: emotional volatility, reactive anger, sharp words
+    # Fast-acting conflict trigger — most common for acute arguments
+    mars_conjunct_natal_moon: 20
+
+    # Mars transiting 8th from natal Moon: sudden conflicts, accidents, shocks
+    mars_8th_from_natal_moon: 14
+
+    # Mars aspecting natal Moon (4th or 8th special aspect of Mars)
+    mars_aspecting_natal_moon: 16
+
+    # Mars transiting over natal Venus: desire-frustration, jealousy, passion fights
+    mars_conjunct_natal_venus: 15
+
+    # Mars transiting 7th house directly: combative energy in partnership zone
+    mars_transiting_7th_house: 17
+
+    # Mars conjunct natal Ascendant: aggressive projection outward toward partner
+    mars_conjunct_natal_ascendant: 12
+
+    # Mars aspecting natal 7th cusp (special aspect — 4th or 8th from Mars)
+    mars_aspecting_7th_cusp: 13
+
+    # --- Rahu transits ---
+    # Rahu conjunct natal Moon: obsessive thinking, illusion, emotional confusion
+    # Creates erratic conflict — unexpected, hard to resolve
+    rahu_conjunct_natal_moon: 18
+
+    # Rahu transiting over natal Ascendant: identity disturbance, deceptive conflicts
+    rahu_conjunct_natal_ascendant: 14
+
+    # Rahu transiting 7th house: foreign element in relationship, third-party issues
+    rahu_transiting_7th_house: 16
+
+    # Rahu conjunct natal Venus: obsessive attachment, jealousy, unconventional friction
+    rahu_conjunct_natal_venus: 14
+
+    # Rahu over 1st-7th axis (either node): relationship disruption axis activated
+    rahu_ketu_1st_7th_axis: 13
+
+    # --- Ketu transits ---
+    # Ketu conjunct natal Moon: detachment, withdrawal, spiritual dissociation
+    # Creates silent, passive conflict — neglect and emotional unavailability
+    ketu_conjunct_natal_moon: 15
+
+    # Ketu transiting 7th house: disinterest in partnership, karmic detachment
+    ketu_transiting_7th_house: 13
+
+    # Ketu conjunct natal Venus: renunciation energy in relationship, coldness
+    ketu_conjunct_natal_venus: 12
+
+    # --- Sun transits ---
+    # Sun conjunct natal Moon (New Moon over natal Moon): ego-emotion clash
+    # Brief but sharp — best for identifying peak single-day conflict windows
+    sun_conjunct_natal_moon: 10
+
+    # Sun transiting 7th house: ego projection into partnership area
+    sun_transiting_7th_house: 8
+
+    # Sun aspecting natal Saturn (opposition or square): authority-structure tension
+    sun_opposing_natal_saturn: 9
+
+  # ---------------------------------------------------------------------------
+  # DASHA / ANTARDASHA WEIGHTS
+  # Based on natural planetary enmity table from BPHS and Laghu Parashari.
+  #
+  # Natural enmity table (BPHS standard):
+  #   Sun:     enemies = Saturn, Venus; friends = Moon, Mars, Jupiter
+  #   Moon:    enemies = none (natural); friends = Sun, Mercury
+  #   Mars:    enemies = Mercury; friends = Sun, Moon, Jupiter
+  #   Mercury: enemies = Moon; friends = Sun, Venus, Rahu
+  #   Jupiter: enemies = Mercury, Venus; friends = Sun, Moon, Mars
+  #   Venus:   enemies = Sun, Moon; friends = Mercury, Saturn, Rahu
+  #   Saturn:  enemies = Sun, Moon, Mars; friends = Mercury, Venus, Rahu
+  #   Rahu:    enemies = Sun, Mars, Jupiter; friends = Venus, Saturn (Mercury neutral)
+  #   Ketu:    enemies = Sun, Moon; friends = Mars, Venus, Saturn
+  #
+  # Conflict tendency in a dasha period is highest when:
+  #   (a) The mahadasha lord and antardasha lord are natural enemies
+  #   (b) The antardasha lord is a natural malefic placed in 6th/8th/12th in natal chart
+  #   (c) Both dashas are malefics (regardless of friendship — compound malefic activation)
+  # ---------------------------------------------------------------------------
+  dasha:
+
+    # Compound malefic: both mahadasha and antardasha lords are natural malefics
+    # Malefics: Saturn, Mars, Rahu, Ketu, Sun
+    # When two malefics run together the combined malefic energy peaks
+    compound_malefic_score: 20
+
+    # Natural enemies running together: maximum interpersonal tension
+    # Derived from the natural enmity table above
+    # Format: [mahadasha_lord, antardasha_lord]
+    natural_enemy_combinations:
+      # Saturn-Mars and Mars-Saturn: fiercest of all combinations
+      # Classical basis: Saturn (delay, restriction) vs Mars (aggression) = explosive
+      - planets: [saturn, mars]
+        score: 28
+        note: "Saturn-Mars: maximum conflict combination — frustration meets aggression"
+
+      - planets: [mars, saturn]
+        score: 28
+        note: "Mars-Saturn: same combination, Mars period amplifies Saturn's restrictive anger"
+
+      # Saturn-Sun and Sun-Saturn: authority/ego vs restriction
+      - planets: [saturn, sun]
+        score: 22
+        note: "Saturn-Sun: father-authority tension, pride vs duty conflict"
+
+      - planets: [sun, saturn]
+        score: 22
+        note: "Sun-Saturn: ego suppressed by Saturn period — resentment builds"
+
+      # Rahu-Mars and Mars-Rahu: obsessive aggression, erratic fights
+      - planets: [rahu, mars]
+        score: 26
+        note: "Rahu-Mars: explosive and unpredictable — Rahu amplifies Mars aggression"
+
+      - planets: [mars, rahu]
+        score: 24
+        note: "Mars-Rahu: Mars period with Rahu antardasha — sudden volatile incidents"
+
+      # Rahu-Sun and Sun-Rahu: illusion vs ego, pride disrupted
+      - planets: [rahu, sun]
+        score: 18
+        note: "Rahu-Sun: identity confusion, hidden agendas surface in relationship"
+
+      - planets: [sun, rahu]
+        score: 16
+        note: "Sun-Rahu: ego meets illusion — misunderstandings and deceptions"
+
+      # Ketu-Mars and Mars-Ketu: disconnection meets aggression
+      - planets: [ketu, mars]
+        score: 20
+        note: "Ketu-Mars: detached aggression — fights feel purposeless and karmic"
+
+      - planets: [mars, ketu]
+        score: 18
+        note: "Mars-Ketu: martial energy with karmic withdrawal"
+
+      # Saturn-Moon and Moon-Saturn: emotional suppression, melancholy
+      - planets: [saturn, moon]
+        score: 20
+        note: "Saturn-Moon: emotional coldness, neglect, depression-driven withdrawal"
+
+      - planets: [moon, saturn]
+        score: 16
+        note: "Moon-Saturn: heightened emotional sensitivity meets restriction"
+
+      # Mars-Mercury and Mercury-Mars: sharp words, arguments, blame
+      - planets: [mars, mercury]
+        score: 16
+        note: "Mars-Mercury: combative communication — cutting remarks, arguments"
+
+      - planets: [mercury, mars]
+        score: 14
+        note: "Mercury-Mars: logical aggression, debate that turns into fights"
+
+      # Jupiter-Venus and Venus-Jupiter: philosophical/value conflict (lower conflict)
+      # These are natural enemies but both are benefics — conflict is milder
+      - planets: [jupiter, venus]
+        score: 10
+        note: "Jupiter-Venus: value disagreements, financial philosophy differences"
+
+      - planets: [venus, jupiter]
+        score: 10
+        note: "Venus-Jupiter: pleasure vs principle — manageable but recurring friction"
+
+    # When dasha lord rules 6th/8th/12th from Ascendant in natal chart
+    # Dusthana (house of suffering) lords amplify conflict tendency
+    # Applied as an additive modifier to the base dasha score
+    dusthana_lord_modifier: 8
+
+    # When both dasha lord and antardasha lord are in mutual 6/8 relationship
+    # in the natal chart (shad-ashtak — worst positional relationship)
+    shad_ashtak_modifier: 10
+
+    # Friendly combination — both lords are natural friends
+    # Reduces but does not eliminate conflict score (other signals still active)
+    friendly_combination_score: 2
+
+    # Neutral combination — mixed or no strong relationship
+    neutral_combination_score: 6
+
+  # ---------------------------------------------------------------------------
+  # SYNASTRY WEIGHTS
+  # Cross-chart natal tension points.
+  # These are STATIC — computed once, applied as a flat daily baseline modifier.
+  # Not date-range dependent.
+  #
+  # Classical basis: BPHS on 7th house, Navamsa, and inter-chart aspects
+  # Orb tolerances:
+  #   Conjunction/Opposition: 5 degrees
+  #   Square: 4 degrees
+  #   Quincunx (150°): 3 degrees
+  #   Trine (120°): not used for conflict scoring (benefic aspect)
+  # ---------------------------------------------------------------------------
+  synastry:
+
+    # Person 1's Mars aspecting Person 2's natal Moon
+    # Most classical conflict indicator in synastry — reactive, emotional fights
+    p1_mars_opposite_p2_moon: 24
+    p1_mars_square_p2_moon: 20
+    p1_mars_conjunct_p2_moon: 18
+    p1_mars_quincunx_p2_moon: 10
+
+    # Person 1's Saturn aspecting Person 2's natal Moon
+    # Creates coldness, emotional withholding, criticism, control patterns
+    p1_saturn_conjunct_p2_moon: 22
+    p1_saturn_opposite_p2_moon: 20
+    p1_saturn_square_p2_moon: 16
+
+    # Person 1's Rahu aspecting Person 2's natal Moon
+    # Obsession, emotional manipulation, destabilizing influence
+    p1_rahu_conjunct_p2_moon: 18
+    p1_rahu_opposite_p2_moon: 16
+
+    # Person 1's Mars aspecting Person 2's natal Venus
+    # Desire-frustration, possessiveness, passion turned to conflict
+    p1_mars_conjunct_p2_venus: 16
+    p1_mars_opposite_p2_venus: 18
+    p1_mars_square_p2_venus: 14
+
+    # Person 1's Saturn aspecting Person 2's natal Venus
+    # Suppression of affection, duty vs desire conflict, coldness
+    p1_saturn_opposite_p2_venus: 18
+    p1_saturn_square_p2_venus: 14
+    p1_saturn_conjunct_p2_venus: 16
+
+    # Person 1's Sun opposing Person 2's Moon (or vice versa)
+    # Ego-emotion axis: one person's needs dominate the other's feelings
+    p1_sun_opposite_p2_moon: 14
+    p1_sun_square_p2_moon: 12
+
+    # Person 1's Mars aspecting Person 2's Ascendant
+    # Direct personal aggression felt at identity level
+    p1_mars_conjunct_p2_ascendant: 12
+    p1_mars_opposite_p2_ascendant: 14
+    p1_mars_square_p2_ascendant: 10
+
+    # Person 1's Saturn aspecting Person 2's Ascendant
+    # Heavy burden, criticism of personality, suppression
+    p1_saturn_conjunct_p2_ascendant: 14
+    p1_saturn_opposite_p2_ascendant: 16
+
+    # Person 1's Ketu conjunct Person 2's Moon
+    # Karmic detachment — past-life disconnection, emotional unavailability
+    p1_ketu_conjunct_p2_moon: 14
+
+    # Both persons' Moons in mutual 6/8 relationship (shad-ashtak Moons)
+    # Chronic emotional incompatibility — recurring baseline friction
+    moon_moon_shad_ashtak: 16
+
+    # Both persons' Moons in square (90°) — emotional friction, misaligned needs
+    moon_moon_square: 12
+
+    # Person 1's 7th lord conjunct Person 2's 8th lord
+    # Partnership energy connects to transformation/destruction house
+    p1_7th_lord_conjunct_p2_8th_lord: 14
+
+  # ---------------------------------------------------------------------------
+  # ASHTAKAVARGA MODIFIERS
+  # Bindus (benefic points) in the transit house modify the transit score.
+  # Range: 0–8 bindus per house per planet
+  #
+  # Classical basis: BPHS Ashtakavarga chapters
+  # Low bindus (0–3): malefic transits hit harder — no protective benefic energy
+  # High bindus (6–8): malefic transit is dampened — protective force present
+  # ---------------------------------------------------------------------------
+  ashtakavarga:
+    low_bindus_threshold: 3       # 0-3 bindus = amplify malefic
+    high_bindus_threshold: 5      # 6-8 bindus = dampen malefic
+    low_bindus_multiplier: 1.35   # amplify by 35%
+    neutral_bindus_multiplier: 1.0
+    high_bindus_multiplier: 0.65  # dampen by 35%
+
+    # Sarvashtakavarga (SAV) total for transit house modifier
+    # SAV < 25: very weak house — all transits amplified
+    # SAV > 35: strong house — transits partially absorbed
+    sav_weak_threshold: 25
+    sav_strong_threshold: 35
+    sav_weak_multiplier: 1.2
+    sav_strong_multiplier: 0.85
+
+# =============================================================================
+# KP SYSTEM
+# =============================================================================
+
+kp:
+
+  # ---------------------------------------------------------------------------
+  # SUBLORD CONFLICT HOUSE SIGNIFICATIONS
+  # KP conflict analysis centers on which houses the 7th cusp sublord signifies.
+  #
+  # Classical basis: KP Reader (K.S. Krishnamurti), KP Jyotish Bhava Rules
+  #
+  # House signification hierarchy for conflict prediction:
+  #   Level 1 (strongest): planet in the star of an occupant of the house
+  #   Level 2: planet occupying the house
+  #   Level 3: planet in the star of the house lord
+  #   Level 4: the house lord itself
+  #
+  # Conflict-relevant houses:
+  #   6th:  open conflict, enemies, litigation, disputes
+  #   8th:  sudden events, shocks, hidden tensions, transformation through crisis
+  #   12th: loss, separation, endings, spouse's absence
+  #   2nd:  speech/family disputes (2nd is 8th from 7th — transformative for partnership)
+  # ---------------------------------------------------------------------------
+  conflict_houses: [2, 6, 8, 12]
+
+  # Houses that confirm conflict when sublord signifies them
+  # The more of these a running dasha lord signifies, the higher the KP score
+  separation_houses: [6, 12]          # 6th and 12th = partnership dissolution houses
+  disruption_houses: [6, 8, 12]       # 6/8/12 = full disruption combination
+  speech_dispute_houses: [2, 6]       # 2nd (speech) + 6th (conflict) = verbal fights
+
+  # ---------------------------------------------------------------------------
+  # KP SUBLORD CONFLICT SCORES
+  # Score added to the conflict window when KP analysis confirms the signal.
+  # KP confirmation is binary-additive — it either fires or it doesn't.
+  # ---------------------------------------------------------------------------
+  sublord_scores:
+
+    # 7th cusp sublord signifies both 6th and 12th
+    # Classical rule: "partnership ends" (KP Reader)
+    # Most severe — both the conflict house and the separation house are active
+    sublord_signifies_6_and_12: 22
+
+    # 7th cusp sublord signifies 6th, 8th, and 12th (full disruption combo)
+    # Extreme conflict potential with transformation/crisis dimension
+    sublord_signifies_6_8_12: 28
+
+    # 7th cusp sublord signifies only 6th
+    # Open conflict indicated but not necessarily separation
+    sublord_signifies_6_only: 14
+
+    # 7th cusp sublord signifies only 12th
+    # Loss/isolation in relationship — passive conflict, withdrawal
+    sublord_signifies_12_only: 12
+
+    # 7th cusp sublord signifies 2nd and 6th
+    # Speech-based disputes, family verbal conflicts
+    sublord_signifies_2_and_6: 16
+
+    # 7th cusp sublord signifies 8th
+    # Sudden, unexpected conflict — crisis events, shocking revelations
+    sublord_signifies_8_only: 14
+
+    # Running dasha lord signifies disruption houses (6, 8, 12) for 7th house matters
+    # Timing layer: dasha activates the natal conflict promise
+    dasha_lord_signifies_disruption: 18
+
+    # Antardasha lord also signifies disruption houses
+    # Double confirmation from dasha + antardasha = highest KP timing signal
+    antardasha_lord_also_signifies_disruption: 12
+
+  # ---------------------------------------------------------------------------
+  # KP PLANET-AS-SUBLORD CONFLICT TENDENCIES
+  # When a specific planet is the 7th cusp sublord, its inherent nature
+  # modifies the base conflict tendency.
+  #
+  # Classical basis: KP Reader Vol 1, Sublord of 7th Cusp placement rules
+  # ---------------------------------------------------------------------------
+  sublord_planet_tendencies:
+    # "If the 7th cusp sub is Sun, no pleasure; gives irritation" — KP Reader
+    sun:
+      tendency: conflict
+      modifier: 8
+      note: "Sun as 7th sublord: ego dominance, irritation, no compromise"
+
+    # Mars as sublord: "creates silly quarrel and displeasure" — KP Reader
+    mars:
+      tendency: conflict
+      modifier: 12
+      note: "Mars as 7th sublord: frequent small arguments, reactive conflict"
+
+    # Saturn as sublord: delay and restriction — conflict through withholding
+    saturn:
+      tendency: conflict
+      modifier: 10
+      note: "Saturn as 7th sublord: coldness, duty without warmth, chronic friction"
+
+    # Rahu as sublord: unconventional, obsessive, deceptive conflict
+    rahu:
+      tendency: conflict
+      modifier: 10
+      note: "Rahu as 7th sublord: hidden agendas, obsessive patterns, erratic disputes"
+
+    # Ketu as sublord: detachment, past-life karmic disconnection
+    ketu:
+      tendency: conflict
+      modifier: 8
+      note: "Ketu as 7th sublord: emotional unavailability, karmic indifference"
+
+    # Moon as sublord: "very pleasant" — KP Reader — low conflict
+    moon:
+      tendency: harmony
+      modifier: -6
+      note: "Moon as 7th sublord: emotional responsiveness, reduces conflict score"
+
+    # Jupiter as sublord: "very pleasant" — KP Reader — low conflict
+    jupiter:
+      tendency: harmony
+      modifier: -8
+      note: "Jupiter as 7th sublord: wisdom, generosity — reduces conflict score"
+
+    # Venus as sublord: "gives extreme pleasure" — KP Reader — harmony
+    venus:
+      tendency: harmony
+      modifier: -10
+      note: "Venus as 7th sublord: affection, harmony — significantly reduces score"
+
+    # Mercury as sublord: neutral, communication-oriented
+    mercury:
+      tendency: neutral
+      modifier: 0
+      note: "Mercury as 7th sublord: intellectual — depends on significations"
+
+# =============================================================================
+# SCORING ENGINE CONFIG
+# =============================================================================
+
+scoring:
+  # Minimum daily conflict score to flag a day as part of a conflict window.
+  # 30 = "noticeable elevation above baseline" — fires when transits stack on top
+  # of the synastry+dasha baseline. 58 only fires under near-worst-case conditions
+  # (Sade Sati + hostile dasha + KP confirmed simultaneously).
+  conflict_threshold: 30
+
+  # Maximum daily score to flag a day as a quiet/harmony window.
+  # 25 = below active transit activation; synastry baseline alone (~9-14) is quiet.
+  quiet_threshold: 25
+
+  # Merge adjacent conflict windows if gap between them is ≤ N days
+  # Prevents noisy output of many single-day windows during sustained stress periods
+  window_merge_gap_days: 2
+
+  # Raw score cap before normalization — prevents runaway stacking
+  score_normalization_cap: 100
+
+  # Minimum conflict window duration to include in output (in days)
+  # Single-day spikes below this are noted but not promoted to full windows
+  min_window_days: 1
+
+  # Weight distribution across signal types (must sum to 1.0)
+  # Governs how much each signal category contributes to final daily score
+  # Adjust if you want to emphasize one system over another
+  signal_weights:
+    parashari_transits: 0.35
+    parashari_dasha: 0.30
+    parashari_synastry: 0.20    # flat daily baseline from static synastry score
+    kp_confirmation: 0.15
+
+  # Severity thresholds for labeling output windows
+  severity_labels:
+    high: 60    # multiple strong signals across systems (Sade Sati + hostile dasha + KP)
+    moderate: 45  # sustained transit activity + moderate dasha
+    low: 30     # elevated transits above quiet baseline

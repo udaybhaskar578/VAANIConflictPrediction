@@ -1,0 +1,25 @@
+transport:
+  mode: stdio                      # stdio | http | both
+  http:
+    host: 0.0.0.0
+    port: 8000
+    cors_origins: ["*"]
+
+cache:
+  ttl_seconds: 3600
+  max_entries: 500
+
+ayanamsa:
+  parashari: lahiri                # lahiri | raman | yukteshwar
+  kp: kp                          # kp (fixed — do not change for KP analysis)
+
+geocoder:
+  provider: nominatim
+  user_agent: vedic-conflict-agent
+  timeout_seconds: 10
+
+logging:
+  level: INFO
+  format: json
+
+client_mode: consumer             # consumer | power_user
