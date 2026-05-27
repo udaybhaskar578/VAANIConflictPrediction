@@ -135,47 +135,70 @@ fi
 echo "    Lambda deployed."
 
 # ------------------------------------------------------------------
-# 7. Function URL (BUFFERED — streamable HTTP transport, no SSE needed)
+# 7. API Gateway HTTP API
+#    Lambda Function URLs are blocked by AWS Lambda Block Public Access
+#    (enabled by default on accounts created after Oct 2024). API Gateway
+#    is not affected and is the correct pattern for production.
 # ------------------------------------------------------------------
-echo ">>> Configuring Function URL..."
-EXISTING_URL=$(aws lambda get-function-url-config \
-  --function-name "$FUNCTION_NAME" \
+echo ">>> Configuring API Gateway HTTP API..."
+
+API_ID=$(aws apigatewayv2 get-apis \
   --region "$REGION" \
-  --query 'FunctionUrl' \
+  --query "Items[?Name=='${FUNCTION_NAME}'].ApiId" \
   --output text 2>/dev/null || echo "")
 
-if [ -z "$EXISTING_URL" ]; then
-  aws lambda create-function-url-config \
-    --function-name "$FUNCTION_NAME" \
-    --auth-type NONE \
-    --cors '{
-      "AllowHeaders":["content-type","mcp-session-id"],
-      "AllowMethods":["POST","GET","DELETE"],
-      "AllowOrigins":["*"],
-      "MaxAge":86400
-    }' \
+if [ -z "$API_ID" ]; then
+  API_ID=$(aws apigatewayv2 create-api \
+    --name "$FUNCTION_NAME" \
+    --protocol-type HTTP \
+    --region "$REGION" \
+    --query 'ApiId' \
+    --output text)
+  echo "    Created API Gateway: ${API_ID}"
+
+  INTEGRATION_ID=$(aws apigatewayv2 create-integration \
+    --api-id "$API_ID" \
+    --integration-type AWS_PROXY \
+    --integration-uri "arn:aws:lambda:${REGION}:${ACCOUNT_ID}:function:${FUNCTION_NAME}" \
+    --payload-format-version 2.0 \
+    --region "$REGION" \
+    --query 'IntegrationId' \
+    --output text)
+
+  aws apigatewayv2 create-route \
+    --api-id "$API_ID" \
+    --route-key 'ANY /{proxy+}' \
+    --target "integrations/${INTEGRATION_ID}" \
     --region "$REGION" > /dev/null
 
-  # Allow public invoke
+  aws apigatewayv2 create-stage \
+    --api-id "$API_ID" \
+    --stage-name '$default' \
+    --auto-deploy \
+    --region "$REGION" > /dev/null
+
+  # Allow API Gateway to invoke the Lambda
   aws lambda add-permission \
     --function-name "$FUNCTION_NAME" \
-    --statement-id allow-public-url \
-    --action lambda:InvokeFunctionUrl \
-    --principal "*" \
-    --function-url-auth-type NONE \
+    --statement-id apigateway-invoke \
+    --action lambda:InvokeFunction \
+    --principal apigateway.amazonaws.com \
+    --source-arn "arn:aws:execute-api:${REGION}:${ACCOUNT_ID}:${API_ID}/*" \
     --region "$REGION" > /dev/null
-
-  EXISTING_URL=$(aws lambda get-function-url-config \
-    --function-name "$FUNCTION_NAME" \
-    --region "$REGION" \
-    --query 'FunctionUrl' \
-    --output text)
+else
+  echo "    API Gateway already exists: ${API_ID}"
 fi
+
+API_URL=$(aws apigatewayv2 get-api \
+  --api-id "$API_ID" \
+  --region "$REGION" \
+  --query 'ApiEndpoint' \
+  --output text)
 
 echo ""
 echo "================================================================"
 echo "  Deployment complete!"
-echo "  MCP endpoint: ${EXISTING_URL}mcp"
+echo "  MCP endpoint: ${API_URL}/mcp"
 echo "================================================================"
 echo ""
 echo "Add this to your Claude Desktop / MCP client config:"
@@ -183,7 +206,7 @@ echo '  {'
 echo '    "mcpServers": {'
 echo "      \"vaani\": {"
 echo '        "type": "http",'
-echo "        \"url\": \"${EXISTING_URL}mcp\""
+echo "        \"url\": \"${API_URL}/mcp\""
 echo '      }'
 echo '    }'
 echo '  }'

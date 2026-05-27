@@ -65,19 +65,19 @@ The LLM never sees raw chart objects — charts are cached server-side and refer
 
 ## Deployment
 
-### Production — AWS Lambda (recommended)
+### Production — AWS Lambda + API Gateway (recommended)
 
-The server runs as a container image on AWS Lambda with a public Function URL.
+The server runs as a container image on AWS Lambda, fronted by an API Gateway HTTP API. API Gateway is used instead of a Lambda Function URL because AWS enables Lambda Block Public Access by default on accounts created after October 2024, which blocks all `AuthType: NONE` Function URL invocations regardless of resource policy.
 
 ```bash
 ./deploy.sh
 ```
 
-This script handles everything: ECR repository, DynamoDB table (for saved profiles), IAM role, Docker build (cross-compiled for `linux/amd64`), ECR push, Lambda create/update, and Function URL configuration.
+This script handles everything: ECR repository, DynamoDB table (for saved profiles), IAM role, Docker build (cross-compiled for `linux/amd64`), ECR push, Lambda create/update, and API Gateway HTTP API setup (create API, integration, route, stage, and Lambda invoke permission).
 
 **Live endpoint:**
 ```
-https://k42yth5l2cjxgvi55y6lpxz74y0zclfx.lambda-url.us-east-1.on.aws/mcp
+https://fh4naq2f5d.execute-api.us-east-1.amazonaws.com/mcp
 ```
 
 **Claude Desktop config** (`~/Library/Application Support/Claude/claude_desktop_config.json`):
@@ -86,11 +86,24 @@ https://k42yth5l2cjxgvi55y6lpxz74y0zclfx.lambda-url.us-east-1.on.aws/mcp
   "mcpServers": {
     "vaani": {
       "type": "http",
-      "url": "https://k42yth5l2cjxgvi55y6lpxz74y0zclfx.lambda-url.us-east-1.on.aws/mcp"
+      "url": "https://fh4naq2f5d.execute-api.us-east-1.amazonaws.com/mcp"
     }
   }
 }
 ```
+
+**Architecture:**
+```
+Claude / MCP client
+      ↓  (plain HTTPS, no auth required)
+API Gateway HTTP API  fh4naq2f5d.execute-api.us-east-1.amazonaws.com
+      ↓  (AWS_PROXY, payload format 2.0)
+Lambda: vaani-conflict-agent  (container image, Mangum adapter)
+      ↓
+FastMCP streamable-HTTP app (stateless_http=True, per-request task group)
+```
+
+No OAuth or Bearer token is required for Claude Code and Claude Desktop. The endpoint is public. If OAuth is needed for Claude.ai web access in future, add a JWT authorizer on the API Gateway.
 
 ### Local — stdio (Claude Code / development)
 

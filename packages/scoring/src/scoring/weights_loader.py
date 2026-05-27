@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -17,12 +18,24 @@ class WeightsConfig(BaseModel):
 
 
 def _find_weights_file() -> Path:
-    """Walk up from this file's location to find config/weights.yaml."""
+    """Walk up from this file's location to find config/weights.yaml.
+    On AWS Lambda, LAMBDA_TASK_ROOT (/var/task) is checked first because
+    site-packages and the task root are in separate directory trees.
+    """
+    # AWS Lambda: config is copied to $LAMBDA_TASK_ROOT/config/ by the Dockerfile
+    lambda_root = os.environ.get("LAMBDA_TASK_ROOT")
+    if lambda_root:
+        candidate = Path(lambda_root) / "config" / "weights.yaml"
+        if candidate.exists():
+            return candidate
+
+    # Local / dev: walk up from this file until we find config/weights.yaml
     current = Path(__file__).resolve()
     for parent in current.parents:
         candidate = parent / "config" / "weights.yaml"
         if candidate.exists():
             return candidate
+
     raise FileNotFoundError(
         "Could not find config/weights.yaml by walking up from "
         f"{__file__}. Provide an explicit config_path."

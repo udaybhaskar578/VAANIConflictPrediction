@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 from mcp.server.fastmcp import FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 
 from ephemeris.geocoder import Geocoder
 from ephemeris.swisseph_wrapper import SwissEphWrapper
@@ -64,7 +65,11 @@ profile_store = ProfileStore()
 # FastMCP instance
 # ------------------------------------------------------------------
 
-mcp = FastMCP("vedic-conflict-agent")
+mcp = FastMCP(
+    "vedic-conflict-agent",
+    stateless_http=True,
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
 
 # Keep a reference to the underlying low-level server for transport wiring
 server = mcp._mcp_server
