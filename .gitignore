@@ -42,5 +42,12 @@ htmlcov/
 *.se1
 *.swe
 
+# User data (contains PII — birth details)
+config/profiles.json
+
+# Generated report outputs (contain injected PII — birth names, dates, locations)
+report.html
+report_data.json
+
 # Logs
 *.log

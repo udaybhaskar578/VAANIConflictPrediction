@@ -17,12 +17,15 @@ from vedic_engine.parashari.synastry import SynastryReport, SynastryTension
 from scoring.models import ConflictWindow, KPConfirmation, QuietPeriod
 
 from mcp_server.cache import ChartCache, ChartNotFoundError
+from mcp_server.profile_store import ProfileStore
 from mcp_server.session import make_chart_id
 from mcp_server.tools.compute_chart import handle_compute_chart
 from mcp_server.tools.get_dasha_timeline import handle_get_dasha_timeline
 from mcp_server.tools.get_synastry_report import handle_get_synastry_report
 from mcp_server.tools.get_transit_stress import handle_get_transit_stress
 from mcp_server.tools.score_conflict_probability import handle_score_conflict_probability
+from mcp_server.tools.manage_profiles import handle_save_profile, handle_load_profile
+from mcp_server.tools.explain_window import handle_explain_window
 
 
 # ------------------------------------------------------------------
@@ -513,3 +516,249 @@ class TestHandleScoreConflictProbability:
             assert 0 <= w["conflict_score"] <= 100, (
                 f"conflict_score {w['conflict_score']} out of range"
             )
+
+
+# ------------------------------------------------------------------
+# ProfileStore tests
+# ------------------------------------------------------------------
+
+class TestProfileStore:
+    def test_save_and_load(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        store.save("uday", {"name": "Uday", "dob": "1990-06-15", "birth_location": "Mumbai, India"})
+        profile = store.load("uday")
+        assert profile["name"] == "Uday"
+
+    def test_load_missing_raises(self, tmp_path) -> None:
+        from mcp_server.profile_store import ProfileNotFoundError
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        with pytest.raises(ProfileNotFoundError):
+            store.load("nobody")
+
+    def test_key_is_normalised_lowercase(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        store.save("  Alice  ", {"name": "Alice"})
+        assert store.load("alice")["name"] == "Alice"
+
+    def test_list_profiles(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        store.save("alice", {"name": "Alice"})
+        store.save("bob", {"name": "Bob"})
+        assert sorted(store.list_profiles()) == ["alice", "bob"]
+
+    def test_overwrite_existing(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        store.save("alice", {"name": "Alice", "dob": "1990-01-01"})
+        store.save("alice", {"name": "Alice", "dob": "1991-02-02"})
+        assert store.load("alice")["dob"] == "1991-02-02"
+
+    def test_persists_to_disk(self, tmp_path) -> None:
+        path = tmp_path / "profiles.json"
+        store1 = ProfileStore(path=path)
+        store1.save("carol", {"name": "Carol"})
+
+        store2 = ProfileStore(path=path)
+        assert store2.load("carol")["name"] == "Carol"
+
+
+# ------------------------------------------------------------------
+# handle_save_profile / handle_load_profile tests
+# ------------------------------------------------------------------
+
+class TestSaveAndLoadProfile:
+    @pytest.mark.asyncio
+    async def test_save_profile_returns_saved_true(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        result = await handle_save_profile(
+            profile_name="uday",
+            name="Uday M",
+            dob="1990-06-15",
+            birth_location="Mumbai, India",
+            birth_time="14:30",
+            store=store,
+        )
+        assert result["saved"] is True
+        assert result["profile_name"] == "uday"
+        assert result["birth_time"] == "14:30"
+
+    @pytest.mark.asyncio
+    async def test_save_profile_invalid_dob_returns_error(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        result = await handle_save_profile(
+            profile_name="bad",
+            name="Test",
+            dob="not-a-date",
+            birth_location="Mumbai",
+            birth_time=None,
+            store=store,
+        )
+        assert "error" in result
+
+    @pytest.mark.asyncio
+    async def test_save_profile_invalid_birth_time_returns_error(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        result = await handle_save_profile(
+            profile_name="bad",
+            name="Test",
+            dob="1990-01-01",
+            birth_location="Mumbai",
+            birth_time="25:99",
+            store=store,
+        )
+        assert "error" in result
+
+    @pytest.mark.asyncio
+    async def test_load_profile_missing_returns_error_and_available(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        result = await handle_load_profile(
+            profile_name="nobody",
+            store=store,
+            cache=ChartCache(),
+            geocoder=MagicMock(),
+            wrapper=MagicMock(),
+        )
+        assert "error" in result
+        assert "available_profiles" in result
+
+    @pytest.mark.asyncio
+    async def test_load_profile_computes_chart_and_adds_profile_name(self, tmp_path) -> None:
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        store.save("uday", {
+            "name": "Uday M",
+            "dob": "1990-06-15",
+            "birth_location": "Mumbai, India",
+            "birth_time": "14:30",
+        })
+
+        cache = ChartCache()
+        geocoder = MagicMock()
+        geocoder.geocode.return_value = (19.07, 72.87)
+        wrapper = MagicMock()
+        natal = _make_natal_chart("ignored", "Uday M")
+        wrapper.compute_planet_positions.return_value = list(natal.planets.values())
+        wrapper.compute_house_cusps.return_value = natal.houses
+        wrapper.date_to_jd.return_value = 2451545.0
+
+        result = await handle_load_profile(
+            profile_name="uday",
+            store=store,
+            cache=cache,
+            geocoder=geocoder,
+            wrapper=wrapper,
+        )
+
+        assert "error" not in result
+        assert result["profile_name"] == "uday"
+        assert "chart_id" in result
+
+    @pytest.mark.asyncio
+    async def test_load_profile_geocoding_error_returns_error(self, tmp_path) -> None:
+        from ephemeris.geocoder import GeocodingError
+        store = ProfileStore(path=tmp_path / "profiles.json")
+        store.save("uday", {
+            "name": "Uday M",
+            "dob": "1990-06-15",
+            "birth_location": "Nowhere",
+            "birth_time": None,
+        })
+        geocoder = MagicMock()
+        geocoder.geocode.side_effect = GeocodingError("Not found")
+
+        result = await handle_load_profile(
+            profile_name="uday",
+            store=store,
+            cache=ChartCache(),
+            geocoder=geocoder,
+            wrapper=MagicMock(),
+        )
+        assert "error" in result
+
+
+# ------------------------------------------------------------------
+# handle_explain_window tests
+# ------------------------------------------------------------------
+
+class TestHandleExplainWindow:
+    @pytest.mark.asyncio
+    async def test_missing_chart_returns_error(self) -> None:
+        cache = ChartCache()
+        wrapper = MagicMock()
+
+        result = await handle_explain_window(
+            chart_id_1="00000000-0000-0000-0000-000000000001",
+            chart_id_2="00000000-0000-0000-0000-000000000002",
+            target_date="2025-09-15",
+            cache=cache,
+            wrapper=wrapper,
+        )
+        assert "error" in result
+
+    @pytest.mark.asyncio
+    async def test_invalid_date_returns_error(self) -> None:
+        cache = ChartCache()
+        wrapper = MagicMock()
+
+        result = await handle_explain_window(
+            chart_id_1="00000000-0000-0000-0000-000000000001",
+            chart_id_2="00000000-0000-0000-0000-000000000002",
+            target_date="not-a-date",
+            cache=cache,
+            wrapper=wrapper,
+        )
+        assert "error" in result
+
+    @pytest.mark.asyncio
+    async def test_returns_expected_keys(self) -> None:
+        natal1 = _make_natal_chart("chart-explain-1", "Alice")
+        natal2 = _make_natal_chart("chart-explain-2", "Bob")
+        cache = _make_populated_cache(natal1, natal2)
+        wrapper = MagicMock()
+        wrapper.compute_planet_positions.return_value = list(natal1.planets.values())
+        wrapper.date_to_jd.return_value = 2451545.0
+
+        result = await handle_explain_window(
+            chart_id_1=natal1.chart_id,
+            chart_id_2=natal2.chart_id,
+            target_date="2025-09-15",
+            cache=cache,
+            wrapper=wrapper,
+        )
+
+        assert "error" not in result
+        assert result["target_date"] == "2025-09-15"
+        assert "person_1" in result
+        assert "person_2" in result
+        assert "synastry_baseline" in result
+        assert "score_breakdown" in result
+
+        breakdown = result["score_breakdown"]
+        assert "transit_score" in breakdown
+        assert "dasha_score" in breakdown
+        assert "synastry_score" in breakdown
+        assert "kp_score" in breakdown
+        assert "day_score" in breakdown
+
+        assert 0 <= breakdown["day_score"] <= 100
+
+    @pytest.mark.asyncio
+    async def test_person_fields_contain_transit_hits_and_dasha(self) -> None:
+        natal1 = _make_natal_chart("chart-explain-3", "Charlie")
+        natal2 = _make_natal_chart("chart-explain-4", "Diana")
+        cache = _make_populated_cache(natal1, natal2)
+        wrapper = MagicMock()
+        wrapper.compute_planet_positions.return_value = list(natal1.planets.values())
+        wrapper.date_to_jd.return_value = 2451545.0
+
+        result = await handle_explain_window(
+            chart_id_1=natal1.chart_id,
+            chart_id_2=natal2.chart_id,
+            target_date="2025-06-01",
+            cache=cache,
+            wrapper=wrapper,
+        )
+
+        p1 = result["person_1"]
+        assert "name" in p1
+        assert "transit_hits" in p1
+        assert isinstance(p1["transit_hits"], list)
+        assert "active_dasha" in p1  # may be None if no dasha covers that date
